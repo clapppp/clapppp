@@ -18,25 +18,41 @@
   </p>
 
   <p>
-    패킷 필터는 헤더 위치를 알아야 필드를 비교할 수 있다.
-    그런데 IPv4 옵션처럼 길이가, GTP 확장 헤더처럼 개수가 달라지거나 GTP-U처럼 같은 이름의 헤더가 중첩되면 위치를 컴파일 타임에 알 수 없다.
-    pcap-filter는 루프가 없어 이를 순회하지 못하고, P4-to-eBPF는 런타임 길이만큼 건너뛰지 못한다.
+    패킷 필터는 헤더 위치를 알아야 원하는 필드를 비교할 수 있다.
+    Ethernet · IPv4 · UDP처럼 길이와 개수가 고정이면 위치가 상수라 컴파일 타임에 정해지지만,
+    IPv4 옵션처럼 길이가, GTP 확장 헤더처럼 개수가 달라지거나 GTP-U처럼 같은 이름의 헤더가 중첩되면 그렇지 않다.
   </p>
 
   <p>
-    이 논문은 필터식을 verifier를 통과하는 eBPF 바이트코드로 만드는 DSL인 Kunai를 제안했다.
-    패킷을 한 번 훑으며 헤더 시작점을 스택에 기록하고, 반복은 상수 상한을 둔 <code>bpf_loop</code>로 만들어 종료를 보장하며,
+    그래서 가변 구간 뒤 헤더의 시작점을 미리 잡을 수 없고, 가변 구간을 훑는 루프는 verifier가 종료를 증명해야 하며,
+    outer · inner처럼 같은 이름의 헤더를 구분할 수 없다.
+    pcap-filter는 루프가 없어 순회하지 못하고, P4-to-eBPF는 런타임 길이만큼 건너뛰지 못한다.
+  </p>
+
+  <p>
+    이 논문은 필터식과 P4 subset 정의를 받아 verifier를 통과하는 eBPF 바이트코드를 만드는 DSL인 Kunai를 제안했다.
+  </p>
+
+  <p>
+    시작점은 패킷을 한 번 훑으며 각 헤더의 시작 위치를 스택에 기록하고, 필드는 그 위치에 상수 오프셋을 더해 읽는다.
+    읽기 전마다 <code>data_end</code> 범위 검사를 넣어 verifier를 통과시킨다.
+  </p>
+
+  <p>
+    반복은 상한이 작으면 펼치고, 크면 상수 상한을 둔 <code>bpf_loop</code>로 만들어 종료를 보장한다.
+    다음 단위로 넘어가는 폭은 SRv6처럼 고정이면 상수로, TCP 옵션처럼 가변이면 길이 필드를 읽어 런타임에 계산한다.
     같은 이름의 헤더는 <code>ipv6@outer</code> · <code>ipv6@inner</code>처럼 라벨로 구분한다.
   </p>
 
   <p>
     필터 F1–F10이 모두 verifier를 통과했고, 처리율 감소는 단순한 필터에서 2% 이하로 pcap-filter와 비슷했으며
-    pcap-filter로 표현할 수 없는 필터에서도 최대 7.3%였다.
+    pcap-filter로 표현할 수 없는 F6–F10에서도 최대 7.3%였다.
   </p>
 
   <p>
-    추가로 Netkit 리뷰 환경에서 받는 쪽 ping 헤더를 관측했다.
-    MAC은 veth에서만 값이 있고 netkit L3 모드에서는 0이었으며, TTL은 redirect BPF로 호스트 라우팅을 건너뛸 때만 64였다.
+    추가로 Netkit 리뷰 환경에서 같은 ping을 veth, netkit, netkit + redirect BPF로 보내 받는 쪽 헤더를 관측했다.
+    MAC은 호스트가 링크마다 새로 쓰는 veth에서만 값이 있었고,
+    TTL은 redirect BPF로 호스트 라우팅을 건너뛴 경우에만 줄지 않아 64였다.
   </p>
 
   <iframe src="../files/Kunai-review.pdf#view=FitH" width="100%" height="400" title="Kunai 논문 리뷰"></iframe>
