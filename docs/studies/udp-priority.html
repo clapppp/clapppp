@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">  <title>XDP 우선순위 드롭</title>
+  <style>body { max-width: 36em; margin: 4em auto; padding: 0 1em; text-align: center; }</style>
+</head>
+<body>
+  <p><a href="../index.html">home</a> · <a href="../studies.html">studies</a></p>
+
+  <h1>XDP 우선순위 드롭</h1>
+  <p><small>2026-12-03 · 개별연구 14주차</small></p>
+
+  <p>
+    소켓 버퍼 사용량을 보고 XDP에서 덜 중요한 UDP 흐름을 먼저 드롭해, 중요한 흐름을 보호하는 실험이다.
+  </p>
+
+  <p>
+    UDP 소켓 하나로 여러 흐름이 들어오면, 버퍼가 찬 뒤에는 흐름을 가리지 않고 드롭된다.
+    그래서 적게 보내는 중요한 흐름 A도 많이 보내는 흐름 B에 밀려 버려진다.
+    버퍼가 차기 전에 XDP에서 B를 먼저 드롭하면 A의 자리를 남길 수 있다.
+  </p>
+
+  <p>
+    A는 초당 500개, B는 초당 500개를 보내다 5초 동안 5,000개로 버스트하고, 서버는 초당 최대 2,000개를 처리한다.
+    버퍼가 찼을 때만 드롭하는 XDP(xdp)와 버퍼 사용량이 70% 이상이면 A를 뺀 나머지를 드롭하는 XDP(prio70)를 비교했다.
+  </p>
+
+  <p>
+    버스트 구간에 A는 xdp에서 보낸 2,500개 중 898개(36%)만 받았고, prio70에서는 전부 받았다.
+    B는 8,939 → 7,347개로 18% 줄었지만 합계는 9,837 → 9,852개로 같아, B가 내준 만큼 A가 받았다.
+  </p>
+
+  <p>
+    rsyslog 로그 수집, StatsD 메트릭 수집처럼 여러 장비가 UDP 소켓 하나로 보내고 프로세스 하나가 순서대로 처리하는 구조에 적용할 수 있다.
+    지금은 수신 버퍼를 늘리거나 수신 스레드를 추가하는 식으로만 대응한다.
+  </p>
+
+  <iframe src="../files/UDP-priority.pdf#view=FitH" width="100%" height="400" title="XDP 우선순위 드롭"></iframe>
+</body>
+</html>
