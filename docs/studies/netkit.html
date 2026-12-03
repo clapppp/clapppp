@@ -18,16 +18,24 @@
   </p>
 
   <p>
-    컨테이너는 보통 veth로 호스트와 연결되어, 같은 머신의 컨테이너끼리 통신해도 backlog 큐를 두 번 거친다.
+    리눅스 컨테이너는 보통 veth로 호스트와 연결된다.
+    veth는 보낸 패킷을 backlog 큐에 넣었다가 받는 쪽에서 꺼내 처리하므로,
+    같은 머신의 컨테이너끼리 통신해도 컨테이너 → 호스트, 호스트 → 컨테이너에서 backlog를 두 번 거친다.
   </p>
 
   <p>
-    이 논문은 BPF로 패킷의 디바이스를 바로 바꾸는 netkit 디바이스를 만들어 backlog를 한 번으로 줄였고,
-    처리량은 컨테이너 없는 Host와 비슷했다.
+    이 논문은 수신 측에서 호스트의 tc BPF가 <code>bpf_redirect_peer()</code>로 skb의 디바이스만 컨테이너 쪽으로 바꿔 backlog를 건너뛰고,
+    송신 측에서는 새 디바이스 netkit이 <code>netkit_xmit()</code>에서 BPF를 실행해 NIC으로 바로 보내도록 했다.
   </p>
 
   <p>
-    메인라인(6.7)의 netkit으로 직접 확인해 보니 ping 10회 왕복의 backlog 진입이 40번에서 20번으로 줄었다.
+    TCP_RR · TCP_CRR 처리량에서 netkit은 veth보다 크게 향상되어 컨테이너 없는 Host와 비슷했고,
+    conntrack 우회와 backlog 생략으로 수신 측 CPU 사용량도 가장 낮았다.
+  </p>
+
+  <p>
+    메인라인(6.7)에 반영된 netkit으로 두 컨테이너를 연결하고, ping 10회 왕복의 backlog 진입을 <code>netif_rx</code> tracepoint로 셌다.
+    호스트 라우팅에서는 40번, redirect BPF를 붙이면 20번이었고, 남은 20번은 받는 컨테이너 쪽에서 피할 수 없는 전환이다.
   </p>
 
   <iframe src="../files/Netkit-review.pdf#view=FitH" width="100%" height="400" title="Netkit 논문 리뷰"></iframe>
